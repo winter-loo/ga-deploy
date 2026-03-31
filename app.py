@@ -42,8 +42,10 @@ def run_command(command: list[str], *, cwd: Path | None = None, check: bool = Tr
     )
 
 
-def run_json_command(command: list[str]) -> Any:
-    completed = run_command(command)
+def run_json_command(command: list[str], *, check: bool = True) -> Any:
+    completed = run_command(command, check=check)
+    if completed.returncode != 0:
+        raise RuntimeError(completed.stderr or completed.stdout or f"command failed: {command}")
     return json.loads(completed.stdout or "[]")
 
 
@@ -100,7 +102,7 @@ def ops_status() -> dict[str, Any]:
 @app.get("/ops/images")
 @app.get("/images")
 def ops_images(limit: int = 12) -> dict[str, Any]:
-    rows = run_json_command([
+    command = [
         "gcloud",
         "artifacts",
         "docker",
@@ -111,10 +113,19 @@ def ops_images(limit: int = 12) -> dict[str, Any]:
         "--sort-by=~UPDATE_TIME",
         f"--limit={limit}",
         "--format=json",
-    ])
+    ]
+    try:
+        rows = run_json_command(command)
+    except Exception as exc:
+        return {
+            "items": [],
+            "error": str(exc),
+            "command": command,
+        }
+
     items = []
     for row in rows:
-        digest = row.get("digest", "")
+        digest = row.get("digest") or row.get("version", "")
         items.append(
             {
                 "image": row.get("package", GAR_IMAGE_REF),
