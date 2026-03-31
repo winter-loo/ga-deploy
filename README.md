@@ -15,19 +15,23 @@ Current MVP capabilities:
 - deploy the **latest Google-built image** to `stable` or `nightly`
 - show deploy stdout/stderr and refreshed post-deploy status in the web UI
 
-## Repo layout
+## Prerequisites
 
-```text
-t1-deploy-service/
-├── app.py
-├── run.sh
-├── README.md
-├── scripts/
-│   ├── deploy_t1.sh
-│   └── deploy_selected_image.sh
-└── static/
-    └── index.html
-```
+Before running this service, make sure the host has:
+
+- Python 3 with a working virtual environment or equivalent runtime
+- `fastapi`, `uvicorn`, and `pydantic` installed in the chosen Python environment
+- `gcloud` installed and authenticated for the project that owns the Artifact Registry images
+- Docker installed and permission to run `docker inspect`, `docker pull`, and container replacement commands
+- network access to Google Artifact Registry
+- local access to the Anki service instances that expose:
+  - `http://127.0.0.1:8000/version`
+  - `http://127.0.0.1:8001/version`
+
+If deploying on t1 behind nginx, you will also want:
+
+- a systemd unit for `t1-deploy-service`
+- an nginx location block that mounts the service under a chosen prefix such as `/deploy`
 
 ## Architecture
 
