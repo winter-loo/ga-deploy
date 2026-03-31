@@ -23,7 +23,7 @@ GAR_IMAGE_REF = os.environ.get(
 )
 ROOT_PATH = os.environ.get("ROOT_PATH", "")
 
-app = FastAPI(title="t1 deploy service", root_path=ROOT_PATH)
+app = FastAPI(title="ga deploy service", root_path=ROOT_PATH)
 
 
 class DeployRequest(BaseModel):

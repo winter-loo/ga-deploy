@@ -1,5 +1,5 @@
 [Unit]
-Description=T1 Deploy Service
+Description=GA Deploy Service
 After=network-online.target docker.service nginx.service
 Wants=network-online.target
 
