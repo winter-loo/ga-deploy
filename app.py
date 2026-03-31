@@ -83,8 +83,7 @@ def fetch_local_version(url: str) -> dict[str, Any] | None:
         return None
 
 
-@app.get("/ops/status")
-def ops_status() -> dict[str, Any]:
+def build_status() -> dict[str, Any]:
     stable = docker_container_info("anki-service")
     nightly = docker_container_info("anki-service-nightly")
     stable["versionInfo"] = fetch_local_version("http://127.0.0.1:8000/version")
@@ -92,7 +91,14 @@ def ops_status() -> dict[str, Any]:
     return {"stable": stable, "nightly": nightly}
 
 
+@app.get("/ops/status")
+@app.get("/status")
+def ops_status() -> dict[str, Any]:
+    return build_status()
+
+
 @app.get("/ops/images")
+@app.get("/images")
 def ops_images(limit: int = 12) -> dict[str, Any]:
     rows = run_json_command([
         "gcloud",
@@ -141,7 +147,7 @@ def ops_deploy(req: DeployRequest) -> dict[str, Any]:
         "stdout": completed.stdout,
         "stderr": completed.stderr,
         "command": command,
-        "status": ops_status(),
+        "status": build_status(),
     }
 
 
