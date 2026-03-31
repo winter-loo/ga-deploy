@@ -21,8 +21,9 @@ GAR_IMAGE_REF = os.environ.get(
     "GAR_IMAGE_REF",
     "asia-northeast1-docker.pkg.dev/gen-lang-client-0344850940/anki/anki-web-api",
 )
+ROOT_PATH = os.environ.get("ROOT_PATH", "")
 
-app = FastAPI(title="t1 deploy service")
+app = FastAPI(title="t1 deploy service", root_path=ROOT_PATH)
 
 
 class DeployRequest(BaseModel):
