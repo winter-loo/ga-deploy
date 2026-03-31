@@ -1,0 +1,19 @@
+[Unit]
+Description=T1 Deploy Service
+After=network-online.target docker.service nginx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/t1-deploy-service
+Environment=HOME=/home/ubuntu
+Environment=CLOUDSDK_CONFIG=/home/ubuntu/.config/gcloud
+Environment=T1_DEPLOY_SERVICE_DIR=/opt/t1-deploy-service
+Environment=ROOT_PATH=/deploy
+ExecStart=/opt/t1-deploy-service/venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8090
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

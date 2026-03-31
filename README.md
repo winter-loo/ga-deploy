@@ -33,6 +33,11 @@ If deploying on t1 behind nginx, you will also want:
 - a systemd unit for `t1-deploy-service`
 - an nginx location block that mounts the service under a chosen prefix such as `/deploy`
 
+Deployment reference files from the live t1 setup are included in this repo:
+
+- `deploy/t1-deploy-service.service`
+- `deploy/nginx-deploy-location.conf`
+
 ## Architecture
 
 This service is intentionally separate from `anki-service`.
