@@ -1,4 +1,4 @@
-# ga-deploy-service
+# ga-deploy
 
 Standalone Google Artifact deploy service for shipping Google-built `anki-service` images.
 
@@ -30,12 +30,12 @@ Before running this service, make sure the host has:
 
 If deploying on t1 behind nginx, you will also want:
 
-- a systemd unit for `ga-deploy-service`
+- a systemd unit for `ga-deploy`
 - an nginx location block that mounts the service under a chosen prefix such as `/deploy`
 
 Deployment reference files from the live t1 setup are included in this repo:
 
-- `deploy/ga-deploy-service.service`
+- `deploy/ga-deploy.service`
 - `deploy/nginx-deploy-location.conf`
 
 ## Architecture
@@ -43,7 +43,7 @@ Deployment reference files from the live t1 setup are included in this repo:
 This service is intentionally separate from `anki-service`.
 
 - `anki-service` is only the app being deployed
-- `ga-deploy-service` is the control plane / operator UI
+- `ga-deploy` is the control plane / operator UI
 - deploy scripts now live in this repo under `scripts/`
 - the web app shells out to those scripts and to local `docker` / `gcloud` commands on the host where it runs
 
@@ -90,7 +90,7 @@ Then it delegates to `deploy_t1.sh`.
 ## Local run
 
 ```bash
-cd /home/ldd/memit-workspace/t1-deploy-service
+cd /home/ldd/memit-workspace/ga-deploy
 python -m venv .venv
 source .venv/bin/activate
 pip install fastapi uvicorn
@@ -122,7 +122,7 @@ Expected on the host running this service:
 
 Environment variables supported by `app.py`:
 
-- `T1_DEPLOY_SERVICE_DIR`
+- `GA_DEPLOY_DIR`
   - defaults to the repo root
 - `GAR_IMAGE_REF`
   - defaults to:

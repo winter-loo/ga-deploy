@@ -1,17 +1,17 @@
 [Unit]
-Description=GA Deploy Service
+Description=GA Deploy
 After=network-online.target docker.service nginx.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=ubuntu
-WorkingDirectory=/opt/t1-deploy-service
+WorkingDirectory=/opt/ga-deploy
 Environment=HOME=/home/ubuntu
 Environment=CLOUDSDK_CONFIG=/home/ubuntu/.config/gcloud
-Environment=T1_DEPLOY_SERVICE_DIR=/opt/t1-deploy-service
+Environment=GA_DEPLOY_DIR=/opt/ga-deploy
 Environment=ROOT_PATH=/deploy
-ExecStart=/opt/t1-deploy-service/venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8090
+ExecStart=/opt/ga-deploy/venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8090
 Restart=always
 RestartSec=3
 

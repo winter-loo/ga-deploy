@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 APP_ROOT = Path(__file__).resolve().parent
 STATIC_DIR = APP_ROOT / "static"
-SERVICE_ROOT = Path(os.environ.get("T1_DEPLOY_SERVICE_DIR", str(APP_ROOT)))
+SERVICE_ROOT = Path(os.environ.get("GA_DEPLOY_DIR", str(APP_ROOT)))
 SCRIPTS_DIR = SERVICE_ROOT / "scripts"
 DEPLOY_SELECTED_IMAGE_SCRIPT = SCRIPTS_DIR / "deploy_selected_image.sh"
 GAR_IMAGE_REF = os.environ.get(
@@ -23,7 +23,7 @@ GAR_IMAGE_REF = os.environ.get(
 )
 ROOT_PATH = os.environ.get("ROOT_PATH", "")
 
-app = FastAPI(title="ga deploy service", root_path=ROOT_PATH)
+app = FastAPI(title="ga deploy", root_path=ROOT_PATH)
 
 
 class DeployRequest(BaseModel):
