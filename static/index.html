@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T1 Deploy Service</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --panel-2: #18212d;
+      --panel-3: #0f151d;
+      --ink: #ecf3ff;
+      --muted: #9badc6;
+      --line: #263243;
+      --accent: #66a3ff;
+      --accent-soft: rgba(102, 163, 255, .12);
+      --ok: #4dd4a6;
+      --warn: #f3c56b;
+      --danger: #ff7d73;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #111827, #0b0f14 50%);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 18px 48px; }
+    .hero {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(102,163,255,.08), rgba(24,33,45,.9));
+    }
+    .eyebrow { color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: 12px; }
+    h1 { margin: 0; font-size: clamp(30px, 5vw, 54px); line-height: 1; }
+    .sub { max-width: 980px; color: var(--muted); font-size: 15px; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:10px; margin: 16px 0 22px; }
+    button {
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--ink);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      font: inherit;
+    }
+    button.primary { background: var(--accent); color: #08111e; border-color: transparent; font-weight: 700; }
+    button.secondary { background: transparent; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .top-grid { display:grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+    .panel {
+      background: rgba(18,24,33,.96);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.22);
+    }
+    .section-title { margin: 0 0 14px; font-size: 20px; }
+    .service-grid { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .service {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: linear-gradient(180deg, rgba(24,33,45,.95), rgba(15,21,29,.95));
+    }
+    .row, .meta, .actions, .summary-grid { display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; }
+    .summary-grid { display:grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .metric { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--panel-3); }
+    .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+    .value { font-size: 22px; font-weight: 700; }
+    .pill { display:inline-flex; align-items:center; border-radius:999px; padding:6px 10px; font-size: 12px; background:#334154; }
+    .ok { background: rgba(77, 212, 166, .14); color: var(--ok); }
+    .warn-text { color: var(--warn); }
+    .danger { color: var(--danger); }
+    .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; color: #dce7ff; }
+    .image-list { display:grid; gap: 12px; margin-top: 14px; }
+    .image-item { border:1px solid var(--line); border-radius: 16px; padding: 14px; background: var(--panel-2); }
+    .log {
+      min-height: 260px;
+      white-space: pre-wrap;
+      background: #091017;
+      color: #e9eefc;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      overflow: auto;
+    }
+    .small { font-size: 12px; color: var(--muted); }
+    @media (max-width: 980px) {
+      .top-grid, .service-grid, .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="eyebrow">t1 deployment control</div>
+      <h1>Revisions-like deploy desk for stable and nightly.</h1>
+      <div class="sub">
+        MVP deploy service separated from Anki. It shows what is currently running on t1, surfaces recent Google-built images,
+        and lets you deploy a selected digest or the latest image to the stable or nightly channel. The interaction model is intentionally close to a lightweight Cloud Run revisions page.
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button class="primary" onclick="refreshAll()">Refresh all</button>
+      <button onclick="deployLatest('stable')">Deploy latest → stable</button>
+      <button onclick="deployLatest('nightly')">Deploy latest → nightly</button>
+    </div>
+
+    <div class="panel">
+      <h2 class="section-title">Cluster summary</h2>
+      <div id="summary" class="summary-grid"></div>
+    </div>
+
+    <div class="top-grid" style="margin-top:18px;">
+      <div class="panel">
+        <h2 class="section-title">Running services</h2>
+        <div id="status" class="service-grid"></div>
+      </div>
+      <div class="panel">
+        <h2 class="section-title">Deploy log</h2>
+        <div id="log" class="log">Waiting for action.</div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top: 18px;">
+      <div class="row">
+        <h2 class="section-title" style="margin:0;">Available Google-built revisions</h2>
+        <div class="small">Sorted by Artifact Registry update time</div>
+      </div>
+      <div id="images" class="image-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const $summary = document.getElementById('summary');
+    const $status = document.getElementById('status');
+    const $images = document.getElementById('images');
+    const $log = document.getElementById('log');
+
+    function esc(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function setLog(text) {
+      $log.textContent = text;
+    }
+
+    async function fetchJson(url, options) {
+      const res = await fetch(url, options);
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`${res.status} ${res.statusText}\n${text}`);
+      }
+      return res.json();
+    }
+
+    function shortImage(value) {
+      const text = String(value || '');
+      if (!text) return 'n/a';
+      return text.length > 88 ? text.slice(0, 88) + '…' : text;
+    }
+
+    function renderSummary(data) {
+      const stable = data.stable || {};
+      const nightly = data.nightly || {};
+      const runningCount = [stable, nightly].filter(item => item.running).length;
+      const sameImage = stable.image && nightly.image && stable.image === nightly.image;
+      $summary.innerHTML = `
+        <div class="metric">
+          <div class="label">running services</div>
+          <div class="value">${runningCount}/2</div>
+        </div>
+        <div class="metric">
+          <div class="label">stable status</div>
+          <div class="value">${esc(stable.status || 'unknown')}</div>
+        </div>
+        <div class="metric">
+          <div class="label">nightly status</div>
+          <div class="value">${esc(nightly.status || 'unknown')}</div>
+        </div>
+        <div class="metric">
+          <div class="label">image divergence</div>
+          <div class="value">${sameImage ? 'same' : 'different'}</div>
+        </div>`;
+    }
+
+    function renderServiceCard(key, item) {
+      const version = item.versionInfo || {};
+      const label = key === 'stable' ? 'Stable' : 'Nightly';
+      return `
+        <div class="service">
+          <div class="row">
+            <div>
+              <div class="label">${esc(label)}</div>
+              <div><strong>${esc(item.name || key)}</strong></div>
+            </div>
+            <span class="pill ${item.running ? 'ok' : ''}">${esc(item.status || 'unknown')}</span>
+          </div>
+          <div class="meta" style="margin-top:12px;">
+            <div>
+              <div class="label">reported version</div>
+              <div class="code">${esc(version.version || version.git_sha || version.revision || 'n/a')}</div>
+            </div>
+            <div>
+              <div class="label">reported image</div>
+              <div class="code">${esc(version.image || 'n/a')}</div>
+            </div>
+          </div>
+          <div style="margin-top:12px;">
+            <div class="label">container image</div>
+            <div class="code" title="${esc(item.image || '')}">${esc(shortImage(item.image || 'n/a'))}</div>
+          </div>
+        </div>`;
+    }
+
+    async function refreshStatus() {
+      const data = await fetchJson('/ops/status');
+      renderSummary(data);
+      $status.innerHTML = ['stable', 'nightly'].map(key => renderServiceCard(key, data[key])).join('');
+      return data;
+    }
+
+    function renderImageItem(item, index) {
+      const fullImage = esc(item.fullImage || '');
+      const tags = (item.tags || []).join(', ');
+      return `
+        <div class="image-item">
+          <div class="row">
+            <div>
+              <div class="label">revision #${index + 1}</div>
+              <div><strong>${esc(item.updateTime || item.createTime || 'n/a')}</strong></div>
+            </div>
+            <span class="pill">${esc(tags || 'untagged')}</span>
+          </div>
+          <div class="meta" style="margin-top:12px;">
+            <div style="flex:1; min-width:240px;">
+              <div class="label">digest</div>
+              <div class="code">${esc(item.digest || 'n/a')}</div>
+            </div>
+            <div style="flex:1; min-width:240px;">
+              <div class="label">full image</div>
+              <div class="code">${fullImage || 'n/a'}</div>
+            </div>
+          </div>
+          <div class="actions" style="margin-top:12px;">
+            <button class="primary" onclick="deploySelected('stable', '${fullImage}')">Deploy to stable</button>
+            <button class="secondary" onclick="deploySelected('nightly', '${fullImage}')">Deploy to nightly</button>
+          </div>
+        </div>`;
+    }
+
+    async function loadImages() {
+      $images.innerHTML = '<div class="label">Loading revisions…</div>';
+      const data = await fetchJson('/ops/images?limit=12');
+      const items = data.items || [];
+      $images.innerHTML = items.map((item, index) => renderImageItem(item, index)).join('') || '<div class="warn-text">No images found.</div>';
+      return items;
+    }
+
+    async function deploy(payload) {
+      setLog(`Running deploy...\n\n${JSON.stringify(payload, null, 2)}`);
+      const data = await fetchJson('/ops/deploy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const status = data.status || {};
+      setLog([
+        `ok=${data.ok}`,
+        `code=${data.code}`,
+        `command=${(data.command || []).join(' ')}`,
+        '',
+        'post-deploy status:',
+        JSON.stringify(status, null, 2),
+        '',
+        'stdout:',
+        data.stdout || '(empty)',
+        '',
+        'stderr:',
+        data.stderr || '(empty)',
+      ].join('\n'));
+      renderSummary(status);
+      $status.innerHTML = ['stable', 'nightly'].map(key => renderServiceCard(key, status[key] || {})).join('');
+    }
+
+    async function deploySelected(target, fullImage) {
+      if (!fullImage) return;
+      if (!confirm(`Deploy selected image to ${target}?\n\n${fullImage}`)) return;
+      await deploy({ target, full_image: fullImage, use_latest: false });
+    }
+
+    async function deployLatest(target) {
+      if (!confirm(`Deploy latest Google-built image to ${target}?`)) return;
+      await deploy({ target, use_latest: true });
+    }
+
+    async function refreshAll() {
+      try {
+        await Promise.all([refreshStatus(), loadImages()]);
+      } catch (error) {
+        setLog(String(error));
+      }
+    }
+
+    refreshAll();
+  </script>
+</body>
+</html>
