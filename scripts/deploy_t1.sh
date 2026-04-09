@@ -37,19 +37,6 @@ esac
 sudo mkdir -p "${DATA_DIR}"
 
 if [[ "${IMAGE_REGISTRY}" == *.pkg.dev ]]; then
-  DOCKER_SERVICE_ENV="$(sudo systemctl show docker --property=Environment --value 2>/dev/null || true)"
-  REMOTE_HTTP_PROXY="$(printf '%s\n' "${DOCKER_SERVICE_ENV}" | tr ' ' '\n' | sed -n 's/^HTTP_PROXY=//p' | tail -n1)"
-  REMOTE_HTTPS_PROXY="$(printf '%s\n' "${DOCKER_SERVICE_ENV}" | tr ' ' '\n' | sed -n 's/^HTTPS_PROXY=//p' | tail -n1)"
-  REMOTE_NO_PROXY="$(printf '%s\n' "${DOCKER_SERVICE_ENV}" | tr ' ' '\n' | sed -n 's/^NO_PROXY=//p' | tail -n1)"
-  if [ -n "${REMOTE_HTTP_PROXY}" ]; then
-    export HTTP_PROXY="${REMOTE_HTTP_PROXY}"
-  fi
-  if [ -n "${REMOTE_HTTPS_PROXY}" ]; then
-    export HTTPS_PROXY="${REMOTE_HTTPS_PROXY}"
-  fi
-  if [ -n "${REMOTE_NO_PROXY}" ]; then
-    export NO_PROXY="${REMOTE_NO_PROXY}"
-  fi
   if [ -z "${GAR_ACCESS_TOKEN}" ]; then
     GAR_ACCESS_TOKEN="$(gcloud auth print-access-token)"
   fi
@@ -69,6 +56,6 @@ sudo docker run -d \
   --restart unless-stopped \
   --env-file "${ENV_FILE}" \
   -p "${PORT_MAPPING}" \
-  -v "${DATA_DIR}:/app/user_data" \
+  -v "${DATA_DIR}:/user_data" \
   "$FULL_IMAGE"
 sudo docker ps --filter "name=${CONTAINER_NAME}"
