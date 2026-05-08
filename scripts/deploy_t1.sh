@@ -19,6 +19,16 @@ FULL_IMAGE="${FULL_IMAGE:-$DEFAULT_IMAGE}"
 IMAGE_REGISTRY="${FULL_IMAGE%%/*}"
 GAR_ACCESS_TOKEN="${GAR_ACCESS_TOKEN:-}"
 
+BASE_IMAGE="${FULL_IMAGE%%@*}"
+if [[ "${BASE_IMAGE##*/}" == *:* ]]; then
+  BASE_IMAGE="${BASE_IMAGE%:*}"
+fi
+
+container_image_id() {
+  local container="$1"
+  sudo docker inspect "$container" --format '{{.Image}}' 2>/dev/null || true
+}
+
 case "${TARGET}" in
   stable)
     CONTAINER_NAME="anki-service"
@@ -58,4 +68,29 @@ sudo docker run -d \
   -p "${PORT_MAPPING}" \
   -v "${DATA_DIR}:/user_data" \
   "$FULL_IMAGE"
+
+case "${TARGET}" in
+  stable)
+    OTHER_CONTAINER="anki-service-nightly"
+    ;;
+  nightly)
+    OTHER_CONTAINER="anki-service"
+    ;;
+esac
+
+CURRENT_IMAGE_ID="$(container_image_id "${CONTAINER_NAME}")"
+OTHER_IMAGE_ID="$(container_image_id "${OTHER_CONTAINER}")"
+
+if [[ -n "${CURRENT_IMAGE_ID}" && -n "${OTHER_IMAGE_ID}" && "${CURRENT_IMAGE_ID}" == "${OTHER_IMAGE_ID}" ]]; then
+  sudo docker tag "${CURRENT_IMAGE_ID}" "${BASE_IMAGE}:nightly"
+  sudo docker rmi "${BASE_IMAGE}:stable" >/dev/null 2>&1 || true
+  echo "Tagged ${CURRENT_IMAGE_ID} as ${BASE_IMAGE}:nightly (stable and nightly use the same image)."
+elif [[ "${TARGET}" == "nightly" ]]; then
+  sudo docker tag "${CURRENT_IMAGE_ID}" "${BASE_IMAGE}:nightly"
+  echo "Tagged ${CURRENT_IMAGE_ID} as ${BASE_IMAGE}:nightly."
+else
+  sudo docker tag "${CURRENT_IMAGE_ID}" "${BASE_IMAGE}:stable"
+  echo "Tagged ${CURRENT_IMAGE_ID} as ${BASE_IMAGE}:stable."
+fi
+
 sudo docker ps --filter "name=${CONTAINER_NAME}"
