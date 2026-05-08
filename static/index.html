@@ -80,6 +80,17 @@
     .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; color: #dce7ff; }
     .image-list { display:grid; gap: 12px; margin-top: 14px; }
     .image-item { border:1px solid var(--line); border-radius: 16px; padding: 14px; background: var(--panel-2); }
+    .deploy-result { display: grid; gap: 12px; }
+    .result-banner {
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      background: rgba(243, 197, 107, .10);
+    }
+    .result-banner.success { border-color: rgba(77, 212, 166, .45); background: rgba(77, 212, 166, .12); }
+    .result-banner.failure { border-color: rgba(255, 125, 115, .55); background: rgba(255, 125, 115, .12); }
+    .result-title { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .result-grid { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .log {
       min-height: 260px;
       white-space: pre-wrap;
@@ -93,7 +104,29 @@
       overflow: auto;
     }
     .small { font-size: 12px; color: var(--muted); }
+    .link-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .link-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      background: rgba(11, 15, 20, 0.32);
+    }
+    .service-link {
+      color: #d9e7ff;
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .service-link:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
     @media (max-width: 980px) {
+      .link-grid,
       .top-grid, .service-grid, .summary-grid { grid-template-columns: 1fr; }
     }
   </style>
@@ -102,6 +135,16 @@
   <div class="wrap">
     <div class="hero">
       <h1>anki service deployment control</h1>
+      <div class="link-grid">
+        <div class="link-card">
+          <div class="label">stable service url</div>
+          <a class="service-link" href="https://deeloo.cn/backend/stable/api-lab" target="_blank" rel="noreferrer">https://deeloo.cn/backend/stable/api-lab</a>
+        </div>
+        <div class="link-card">
+          <div class="label">nightly service url</div>
+          <a class="service-link" href="https://deeloo.cn/backend/nightly/api-lab" target="_blank" rel="noreferrer">https://deeloo.cn/backend/nightly/api-lab</a>
+        </div>
+      </div>
     </div>
 
     <div class="toolbar">
@@ -136,6 +179,11 @@
   </div>
 
   <script>
+    const SERVICE_URLS = {
+      stable: 'https://deeloo.cn/backend/stable/api-lab',
+      nightly: 'https://deeloo.cn/backend/nightly/api-lab',
+    };
+
     const $summary = document.getElementById('summary');
     const $status = document.getElementById('status');
     const $images = document.getElementById('images');
@@ -151,7 +199,13 @@
     }
 
     function setLog(text) {
+      $log.className = 'log';
       $log.textContent = text;
+    }
+
+    function setLogHtml(html) {
+      $log.className = 'log deploy-result';
+      $log.innerHTML = html;
     }
 
     function apiUrl(path) {
@@ -200,6 +254,7 @@
     function renderServiceCard(key, item) {
       const version = item.versionInfo || {};
       const label = key === 'stable' ? 'Stable' : 'Nightly';
+      const serviceUrl = SERVICE_URLS[key] || '';
       return `
         <div class="service">
           <div class="row">
@@ -218,6 +273,10 @@
               <div class="label">reported image</div>
               <div class="code">${esc(version.image || 'n/a')}</div>
             </div>
+          </div>
+          <div style="margin-top:12px;">
+            <div class="label">service url</div>
+            <div class="code"><a class="service-link" href="${esc(serviceUrl)}" target="_blank" rel="noreferrer">${esc(serviceUrl || 'n/a')}</a></div>
           </div>
           <div style="margin-top:12px;">
             <div class="label">container image</div>
@@ -270,18 +329,31 @@
       return items;
     }
 
-    async function deploy(payload) {
-      setLog(`Running deploy...\n\n${JSON.stringify(payload, null, 2)}`);
-      const data = await fetchJson(apiUrl('/ops/deploy'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+    function renderDeployResult(data) {
+      const summary = data.summary || {};
       const status = data.status || {};
-      setLog([
-        `ok=${data.ok}`,
-        `code=${data.code}`,
+      const success = Boolean(data.ok && summary.success);
+      const title = success ? '✅ Deploy succeeded' : '❌ Deploy failed / needs attention';
+      const details = [
+        `target=${summary.target || data.target || 'unknown'}`,
+        `exitCode=${summary.exitCode ?? data.code ?? 'unknown'}`,
+        `serviceRunning=${summary.serviceRunning ?? 'unknown'}`,
+        `imageChanged=${summary.imageChanged ?? 'unknown'}`,
+        `imageMatchesRequest=${summary.imageMatchesRequest ?? 'n/a'}`,
         `command=${(data.command || []).join(' ')}`,
+      ].join('\n');
+      const rawLog = [
+        'summary:',
+        details,
+        '',
+        'requested image:',
+        summary.requestedImage || data.requestedImage || 'n/a',
+        '',
+        'before image:',
+        summary.beforeImage || 'n/a',
+        '',
+        'after image:',
+        summary.afterImage || 'n/a',
         '',
         'post-deploy status:',
         JSON.stringify(status, null, 2),
@@ -291,9 +363,39 @@
         '',
         'stderr:',
         data.stderr || '(empty)',
-      ].join('\n'));
-      renderSummary(status);
-      $status.innerHTML = ['stable', 'nightly'].map(key => renderServiceCard(key, status[key] || {})).join('');
+      ].join('\n');
+
+      setLogHtml(`
+        <div class="result-banner ${success ? 'success' : 'failure'}">
+          <div class="result-title">${title}</div>
+          <div class="small">${esc(summary.message || (success ? 'Deploy completed.' : 'Check exit code, stderr, and post-deploy status below.'))}</div>
+        </div>
+        <div class="result-grid">
+          <div class="metric"><div class="label">target</div><div class="value">${esc(summary.target || data.target || 'n/a')}</div></div>
+          <div class="metric"><div class="label">exit code</div><div class="value">${esc(summary.exitCode ?? data.code ?? 'n/a')}</div></div>
+          <div class="metric"><div class="label">service running</div><div class="value">${summary.serviceRunning ? 'yes' : 'no'}</div></div>
+          <div class="metric"><div class="label">image changed</div><div class="value">${summary.imageChanged ? 'yes' : 'no'}</div></div>
+        </div>
+        <div class="log">${esc(rawLog)}</div>
+      `);
+    }
+
+    async function deploy(payload) {
+      setLog(`⏳ Running deploy...\n\n${JSON.stringify(payload, null, 2)}\n\nWaiting for deploy service response.`);
+      try {
+        const data = await fetchJson(apiUrl('/ops/deploy'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const status = data.status || {};
+        renderDeployResult(data);
+        renderSummary(status);
+        $status.innerHTML = ['stable', 'nightly'].map(key => renderServiceCard(key, status[key] || {})).join('');
+      } catch (error) {
+        setLog(`❌ Deploy request failed before a structured result was returned.\n\n${String(error)}\n\nThis usually means nginx timed out, the deploy service crashed, or the network request failed. Click Refresh all to check whether the container changed anyway.`);
+        await refreshStatus().catch(() => undefined);
+      }
     }
 
     async function deploySelected(target, fullImage) {

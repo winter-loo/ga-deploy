@@ -67,14 +67,48 @@ def docker_container_info(name: str) -> dict[str, Any]:
             ["docker", "inspect", name],
             ["sudo", "docker", "inspect", name],
         ])[0]
+        state = info.get("State", {}) or {}
         return {
             "name": name,
-            "running": bool(info.get("State", {}).get("Running")),
-            "status": info.get("State", {}).get("Status", ""),
+            "running": bool(state.get("Running")),
+            "status": state.get("Status", ""),
+            "exitCode": state.get("ExitCode"),
+            "startedAt": state.get("StartedAt", ""),
+            "finishedAt": state.get("FinishedAt", ""),
             "image": info.get("Config", {}).get("Image", ""),
         }
     except Exception:
         return {"name": name, "running": False, "status": "missing", "image": ""}
+
+
+def image_digest(image: str | None) -> str:
+    text = image or ""
+    if "@" in text:
+        return text.rsplit("@", 1)[1]
+    return text
+
+
+def deploy_summary(target: str, requested_image: str | None, before: dict[str, Any], after: dict[str, Any], code: int) -> dict[str, Any]:
+    target_status = after.get(target, {}) or {}
+    before_target = before.get(target, {}) or {}
+    target_image = target_status.get("image", "")
+    requested_digest = image_digest(requested_image)
+    target_digest = image_digest(target_image)
+    image_matches = bool(requested_digest and target_digest and requested_digest == target_digest)
+    service_running = bool(target_status.get("running"))
+    success = code == 0 and service_running and (image_matches if requested_digest else True)
+    return {
+        "target": target,
+        "success": success,
+        "message": "Deploy succeeded" if success else "Deploy failed or needs attention",
+        "exitCode": code,
+        "serviceRunning": service_running,
+        "requestedImage": requested_image or "latest",
+        "beforeImage": before_target.get("image", ""),
+        "afterImage": target_image,
+        "imageChanged": bool(before_target.get("image") and before_target.get("image") != target_image),
+        "imageMatchesRequest": image_matches if requested_digest else None,
+    }
 
 
 def fetch_local_version(url: str) -> dict[str, Any] | None:
@@ -151,14 +185,22 @@ def ops_deploy(req: DeployRequest) -> dict[str, Any]:
             raise HTTPException(400, "full_image is required unless use_latest=true")
         command = [str(DEPLOY_SELECTED_IMAGE_SCRIPT), req.target, req.full_image]
 
+    before_status = build_status()
     completed = run_command(command, cwd=SERVICE_ROOT, check=False)
+    after_status = build_status()
+    requested_image = None if req.use_latest else req.full_image
+    summary = deploy_summary(req.target, requested_image, before_status, after_status, completed.returncode)
     return {
-        "ok": completed.returncode == 0,
+        "ok": summary["success"],
         "code": completed.returncode,
         "stdout": completed.stdout,
         "stderr": completed.stderr,
         "command": command,
-        "status": build_status(),
+        "target": req.target,
+        "requestedImage": requested_image or "latest",
+        "summary": summary,
+        "beforeStatus": before_status,
+        "status": after_status,
     }
 
 
