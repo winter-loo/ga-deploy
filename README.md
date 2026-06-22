@@ -32,11 +32,75 @@ If deploying on t1 behind nginx, you will also want:
 
 - a systemd unit for `ga-deploy`
 - an nginx location block that mounts the service under a chosen prefix such as `/deploy`
+- nginx Basic Auth in front of `/deploy/`, because this is an operator-only deploy console
 
 Deployment reference files from the live t1 setup are included in this repo:
 
 - `deploy/ga-deploy.service`
 - `deploy/nginx-deploy-location.conf`
+
+## t1 nginx Basic Auth
+
+The live t1 deploy console is exposed at:
+
+- `https://deeloo.cn/deploy/`
+
+It is protected by nginx Basic Auth before requests are proxied to the local FastAPI service on `127.0.0.1:8090`.
+
+The nginx location should include:
+
+```nginx
+location /deploy/ {
+    auth_basic "Deploy Service";
+    auth_basic_user_file /etc/nginx/.ga_deploy_htpasswd;
+
+    proxy_pass http://127.0.0.1:8090/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Prefix /deploy;
+    proxy_connect_timeout 10s;
+    proxy_send_timeout 300s;
+    proxy_read_timeout 300s;
+}
+```
+
+Current live t1 setup uses:
+
+- auth file: `/etc/nginx/.ga_deploy_htpasswd`
+- realm: `Deploy Service`
+- user: `winterloo`
+
+Do **not** commit plaintext passwords or generated htpasswd hashes. Store only the htpasswd file on the server with restricted permissions.
+
+To create or rotate the deploy-console credential on t1 without installing Apache `htpasswd`:
+
+```bash
+USER_NAME="winterloo"
+read -rsp "Deploy password: " PASS; echo
+HASH="$(openssl passwd -apr1 "$PASS")"
+unset PASS
+printf '%s:%s\n' "$USER_NAME" "$HASH" | sudo tee /etc/nginx/.ga_deploy_htpasswd >/dev/null
+sudo chown root:www-data /etc/nginx/.ga_deploy_htpasswd
+sudo chmod 0640 /etc/nginx/.ga_deploy_htpasswd
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Verification after reload:
+
+```bash
+# Upstream service should remain healthy on the host.
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8090/
+
+# Public route without credentials should challenge.
+curl -sS -o /dev/null -D - https://deeloo.cn/deploy/ | grep -i '^www-authenticate:'
+
+# Public route with credentials should return the deploy UI.
+curl -sS -u winterloo:'<password>' -o /dev/null -w '%{http_code}\n' https://deeloo.cn/deploy/
+```
 
 ## Architecture
 
